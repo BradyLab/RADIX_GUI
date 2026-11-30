@@ -67,8 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macos-15 is pinned: macos-latest jobs were sitting unassigned in the queue.
-        os: [ubuntu-latest, windows-latest, macos-15]
+        os: [ubuntu-latest, windows-latest, macos-latest]
 
     steps:
       - uses: actions/checkout@v7
