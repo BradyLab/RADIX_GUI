@@ -82,7 +82,7 @@ def load_channel_aliases_file(folder: Path) -> dict[str, list[str]]:
             try:
                 data = json.loads(f.read_text(encoding="utf-8"))
                 return {k.upper(): _clean_aliases(v) for k, v in data.items()}
-            except (OSError, ValueError, AttributeError):
+            except OSError, ValueError, AttributeError:
                 return {}
     return {}
 

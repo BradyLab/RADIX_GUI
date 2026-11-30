@@ -40,7 +40,7 @@ call "%CONDA_EXE%" tos accept --override-channels --channel https://repo.anacond
 
 :: -- Create environment (skip if it already exists) ---------------
 :: -- Pinned to the exact Python version this was tested against. --
-set PYTHON_VERSION=3.12.16
+set PYTHON_VERSION=3.14.10
 call "%CONDA_EXE%" env list | findstr /R /C:"^%ENV_NAME% " >nul
 if errorlevel 1 (
     :: --override-channels -c conda-forge avoids Anaconda's defaults
@@ -57,11 +57,11 @@ if errorlevel 1 (
 :: -- was tested against, so torchvision/timm/transformers etc. ----
 :: -- (installed afterward) resolve against a known-compatible -----
 :: -- torch build instead of whatever is newest that day. ----------
-:: -- Installed before requirements.txt so the numpy-under-2.0 -----
-:: -- pin there re-asserts itself afterward. ------------------------
-set TORCH_VERSION=2.5.1
-set TORCHVISION_VERSION=0.20.1
-set TORCHAUDIO_VERSION=2.5.1
+:: -- Installed before requirements.txt so everything pinned -------
+:: -- there resolves against this exact torch build. ----------------
+set TORCH_VERSION=2.14.1
+set TORCHVISION_VERSION=0.29.1
+set TORCHAUDIO_VERSION=2.11.0
 where nvidia-smi >nul 2>nul
 if errorlevel 1 (
     echo  No NVIDIA GPU detected - installing CPU-only PyTorch.
@@ -69,7 +69,7 @@ if errorlevel 1 (
     if errorlevel 1 goto :error
 ) else (
     echo  NVIDIA GPU detected - installing CUDA-enabled PyTorch.
-    call "%CONDA_EXE%" run -n %ENV_NAME% pip install torch==%TORCH_VERSION% torchvision==%TORCHVISION_VERSION% torchaudio==%TORCHAUDIO_VERSION% --index-url https://download.pytorch.org/whl/cu121
+    call "%CONDA_EXE%" run -n %ENV_NAME% pip install torch==%TORCH_VERSION% torchvision==%TORCHVISION_VERSION% torchaudio==%TORCHAUDIO_VERSION% --index-url https://download.pytorch.org/whl/cu126
     if errorlevel 1 (
         echo  CUDA PyTorch install failed - falling back to CPU-only PyTorch.
         call "%CONDA_EXE%" run -n %ENV_NAME% pip install torch==%TORCH_VERSION% torchvision==%TORCHVISION_VERSION% torchaudio==%TORCHAUDIO_VERSION%
