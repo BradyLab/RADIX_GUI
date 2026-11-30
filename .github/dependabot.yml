@@ -19,12 +19,6 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "deps"
-    ignore:
-      # install.bat / install_RADIX.command deliberately keep numpy under 2.0 (the pinned
-      # torch 2.5.1 stack was built against numpy 1.x). Take numpy 2 as a deliberate
-      # migration, not as a bot PR. Minor/patch updates of numpy 1.x still come through.
-      - dependency-name: numpy
-        update-types: ["version-update:semver-major"]
     groups:
       # One PR per week for all minor/patch bumps instead of ~100 separate ones.
       # Major bumps stay as individual PRs so each can be judged on its own.
