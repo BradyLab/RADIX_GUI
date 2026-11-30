@@ -47,7 +47,7 @@ def slider_with_box(label, min_value, max_value, value, step=1, key=None):
     return st.session_state[main_key]
 
 
-def range_slider_with_boxes(label, min_value, max_value, value, step=1, key=None):
+def range_slider_with_boxes(label, min_value, max_value, value, step=1, key=None, help=None):
     """Range slider synchronized with MIN and MAX number boxes."""
     if key is None:
         key = label.lower().replace(" ", "_").replace("/", "_")
@@ -103,6 +103,7 @@ def range_slider_with_boxes(label, min_value, max_value, value, step=1, key=None
             step=step,
             key=range_key,
             on_change=update_from_slider,
+            help=help,
         )
 
     with col_max:
