@@ -56,43 +56,38 @@ MASK_SOURCE = "Prediction (.npy)"
 # -------------------------
 st.set_page_config(layout="wide")
 
-_paths_ok = (
-    Path(st.session_state.get("data_dir", "data")).exists()
-    and Path(st.session_state.get("model_dir", "model")).exists()
+st.sidebar.subheader("Setup (folders)")
+data_dir_input = st.sidebar.text_input(
+    "Image folder",
+    "data",
+    key="data_dir",
+    help=(
+        "Folder containing one subfolder per sample, each with its "
+        "TRITC/FITC/DAPI TIFF files. Defaults to the 'data' folder next "
+        "to this app — copy your images there, or type a full path."
+    ),
 )
 
-with st.sidebar.expander("Setup (folders)", expanded=not _paths_ok):
-    data_dir_input = st.text_input(
-        "Image folder",
-        "data",
-        key="data_dir",
-        help=(
-            "Folder containing one subfolder per sample, each with its "
-            "TRITC/FITC/DAPI TIFF files. Defaults to the 'data' folder next "
-            "to this app — copy your images there, or type a full path."
-        ),
-    )
+model_dir_input = st.sidebar.text_input(
+    "Model checkpoint file or folder",
+    "model",
+    key="model_dir",
+    help=(
+        "Defaults to the bundled 'model' folder next to this app "
+        "(contains the trained RADIX checkpoint). Only change this if "
+        "you were given a different checkpoint."
+    ),
+)
 
-    model_dir_input = st.text_input(
-        "Model checkpoint file or folder",
-        "model",
-        key="model_dir",
-        help=(
-            "Defaults to the bundled 'model' folder next to this app "
-            "(contains the trained RADIX checkpoint). Only change this if "
-            "you were given a different checkpoint."
-        ),
-    )
-
-    pred_dir_override = st.text_input(
-        "Prediction folder (leave blank for auto)",
-        "",
-        key="pred_dir_override",
-        help=(
-            "By default predictions are saved to <image_folder>/../ml/predictions/. "
-            "Set this only if your predictions are stored somewhere else."
-        ),
-    )
+pred_dir_override = st.sidebar.text_input(
+    "Prediction folder (leave blank for auto)",
+    "",
+    key="pred_dir_override",
+    help=(
+        "By default predictions are saved to <image_folder>/../ml/predictions/. "
+        "Set this only if your predictions are stored somewhere else."
+    ),
+)
 
 DATA_DIR = Path(data_dir_input)
 EXP_DIR = DATA_DIR.parent
@@ -107,11 +102,7 @@ if not data_dir_input.strip() or not model_dir_input.strip():
     st.info("Please enter a data folder and model checkpoint/folder to begin.")
     st.stop()
 
-st.sidebar.write("Data folder:", "✅" if DATA_DIR.exists() else "❌")
-st.sidebar.write("Model path:", "✅" if MODEL_DIR.exists() else "❌")
-st.sidebar.write("Predictions:", "✅" if PRED_DIR.exists() else "⚠️ run segmentation first")
 st.sidebar.caption(f"Prediction folder: `{PRED_DIR}`")
-
 _file_aliases = load_channel_aliases_file(DATA_DIR) if DATA_DIR.exists() else {}
 with st.sidebar.expander("Channel file names", expanded=False):
     st.caption(
