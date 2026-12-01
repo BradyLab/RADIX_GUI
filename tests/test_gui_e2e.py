@@ -12,18 +12,9 @@ def open_app(page: Page, app_url: str, data_dir: str | None):
     page.goto(app_url)
     expect(page.get_by_role("heading", name="RADIX")).to_be_visible(timeout=LOAD_TIMEOUT)
     if data_dir:
-        # The sidebar "Setup" expander starts open when ./model or ./data is missing
-        # (e.g. on CI, where the gitignored model/ isn't checked out) and collapsed
-        # otherwise. Read its real <details open> state rather than guessing from
-        # the input's visibility: the open animation makes the input look hidden
-        # for ~1s, and clicking the header then would toggle it shut.
-        setup = page.locator('[data-testid="stSidebar"] details', has_text="Setup (folders)")
-        expect(setup).to_be_visible(timeout=LOAD_TIMEOUT)
-        if not setup.evaluate("d => d.open"):
-            setup.locator("summary").click()
-
+        # The sidebar folder inputs are always visible (no expander to open).
         box = page.get_by_label("Image folder", exact=True)
-        expect(box).to_be_visible()  # waits for the open animation to finish
+        expect(box).to_be_visible(timeout=LOAD_TIMEOUT)
         box.fill(data_dir)
         box.press("Enter")
 
@@ -48,9 +39,15 @@ def test_threshold_tuning_workflow(page: Page, app_url, sample_data_dir):
     open_app(page, app_url, sample_data_dir)
     open_tab(page, "Threshold tuning")
 
-    # Preview, per-channel overlays and density plots appear
+    # Preview and per-channel overlays appear; threshold-only masks are on by
+    # default and density plots are off by default.
     expect(page.get_by_text("FITC overlay", exact=True).first).to_be_visible(timeout=LOAD_TIMEOUT)
     expect(page.get_by_text("TRITC overlay", exact=True).first).to_be_visible()
+    expect(page.get_by_text("FITC threshold only")).to_be_visible(timeout=LOAD_TIMEOUT)
+    expect(page.locator(".js-plotly-plot")).to_have_count(0)
+
+    # Density plots toggle
+    page.get_by_text("Show intensity distributions").click()
     expect(page.locator(".js-plotly-plot").first).to_be_visible(timeout=LOAD_TIMEOUT)
 
     # Only the selected tissue's two range sliders (FITC, TRITC) are shown;
@@ -74,9 +71,9 @@ def test_threshold_tuning_workflow(page: Page, app_url, sample_data_dir):
         timeout=LOAD_TIMEOUT
     )
 
-    # Threshold-only masks toggle
+    # Threshold-only masks toggle (on by default, so clicking hides them)
     page.get_by_text("Show threshold-only masks").click()
-    expect(page.get_by_text("FITC threshold only")).to_be_visible(timeout=LOAD_TIMEOUT)
+    expect(page.get_by_text("FITC threshold only")).to_have_count(0, timeout=LOAD_TIMEOUT)
 
     # Normalized mode switches slider labels
     page.get_by_text("Normalized intensity", exact=True).first.click()

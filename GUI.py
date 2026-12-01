@@ -56,43 +56,38 @@ MASK_SOURCE = "Prediction (.npy)"
 # -------------------------
 st.set_page_config(layout="wide")
 
-_paths_ok = (
-    Path(st.session_state.get("data_dir", "data")).exists()
-    and Path(st.session_state.get("model_dir", "model")).exists()
+st.sidebar.subheader("Setup (folders)")
+data_dir_input = st.sidebar.text_input(
+    "Image folder",
+    "data",
+    key="data_dir",
+    help=(
+        "Folder containing one subfolder per sample, each with its "
+        "TRITC/FITC/DAPI TIFF files. Defaults to the 'data' folder next "
+        "to this app — copy your images there, or type a full path."
+    ),
 )
 
-with st.sidebar.expander("Setup (folders)", expanded=not _paths_ok):
-    data_dir_input = st.text_input(
-        "Image folder",
-        "data",
-        key="data_dir",
-        help=(
-            "Folder containing one subfolder per sample, each with its "
-            "TRITC/FITC/DAPI TIFF files. Defaults to the 'data' folder next "
-            "to this app — copy your images there, or type a full path."
-        ),
-    )
+model_dir_input = st.sidebar.text_input(
+    "Model checkpoint file or folder",
+    "model",
+    key="model_dir",
+    help=(
+        "Defaults to the bundled 'model' folder next to this app "
+        "(contains the trained RADIX checkpoint). Only change this if "
+        "you were given a different checkpoint."
+    ),
+)
 
-    model_dir_input = st.text_input(
-        "Model checkpoint file or folder",
-        "model",
-        key="model_dir",
-        help=(
-            "Defaults to the bundled 'model' folder next to this app "
-            "(contains the trained RADIX checkpoint). Only change this if "
-            "you were given a different checkpoint."
-        ),
-    )
-
-    pred_dir_override = st.text_input(
-        "Prediction folder (leave blank for auto)",
-        "",
-        key="pred_dir_override",
-        help=(
-            "By default predictions are saved to <image_folder>/../ml/predictions/. "
-            "Set this only if your predictions are stored somewhere else."
-        ),
-    )
+pred_dir_override = st.sidebar.text_input(
+    "Prediction folder (leave blank for auto)",
+    "",
+    key="pred_dir_override",
+    help=(
+        "By default predictions are saved to <image_folder>/../ml/predictions/. "
+        "Set this only if your predictions are stored somewhere else."
+    ),
+)
 
 DATA_DIR = Path(data_dir_input)
 EXP_DIR = DATA_DIR.parent
@@ -107,11 +102,7 @@ if not data_dir_input.strip() or not model_dir_input.strip():
     st.info("Please enter a data folder and model checkpoint/folder to begin.")
     st.stop()
 
-st.sidebar.write("Data folder:", "✅" if DATA_DIR.exists() else "❌")
-st.sidebar.write("Model path:", "✅" if MODEL_DIR.exists() else "❌")
-st.sidebar.write("Predictions:", "✅" if PRED_DIR.exists() else "⚠️ run segmentation first")
 st.sidebar.caption(f"Prediction folder: `{PRED_DIR}`")
-
 _file_aliases = load_channel_aliases_file(DATA_DIR) if DATA_DIR.exists() else {}
 with st.sidebar.expander("Channel file names", expanded=False):
     st.caption(
@@ -221,7 +212,18 @@ def threshold_slider(tissue, ch, mode):
     else:
         label, step = f"{ch} normalized threshold (%)", 1
 
-    lo, hi = range_slider_with_boxes(label, mn, mx, _default_range(mode), step=step, key=k)
+    tip = (
+        f"Pixels with {ch} intensity inside this range count as positive. "
+        "Drag the slider or type exact Min / Max values in the boxes beside it. "
+        + (
+            "Values are raw 16-bit intensities (0–65535)."
+            if mode == RAW
+            else "Values are percentages of the normalized (0–100%) intensity."
+        )
+    )
+    lo, hi = range_slider_with_boxes(
+        label, mn, mx, _default_range(mode), step=step, key=k, help=tip
+    )
     _thr_store()[k] = (lo, hi)
     return lo, hi
 
@@ -427,7 +429,10 @@ def suggestions_panel(region, threshold_mode):
     """
     st.caption("Scans every sample to suggest raw-intensity thresholds per tissue/channel.")
 
-    if st.button("Compute suggestions from all images"):
+    if st.button(
+        "Compute suggestions from all images",
+        help="Scan every sample and tabulate intensity percentiles per tissue/channel. May be slow.",
+    ):
         st.session_state.pop("sugg_msg", None)
         with st.spinner("Scanning all samples for intensity statistics..."):
             suggestions_df = compute_threshold_percentile_suggestions(
@@ -480,16 +485,25 @@ def suggestions_panel(region, threshold_mode):
             pcols,
             index=min(2, len(pcols) - 1),
             key="apply_pcol",
+            help="Percentile of the pixel intensities to use as the lower threshold (max is set to 65535).",
         )
         a1, a2 = st.columns(2)
         # Plain buttons + st.rerun (not on_click): the sliders live outside this
         # fragment, so they only refresh on a full rerun.
         with a1:
-            if st.button("Apply to this tissue", width="stretch"):
+            if st.button(
+                "Apply to this tissue",
+                width="stretch",
+                help="Set the selected percentile as the minimum for the current tissue.",
+            ):
                 cb_apply_suggestion(pcol, "tissue", region)
                 st.rerun()
         with a2:
-            if st.button("Apply to all", width="stretch"):
+            if st.button(
+                "Apply to all",
+                width="stretch",
+                help="Set the selected percentile as the minimum for every tissue.",
+            ):
                 cb_apply_suggestion(pcol, "all", region)
                 st.rerun()
 
@@ -667,11 +681,21 @@ with tab_tune:
                 c_prev, c_sel, c_next = st.columns([1, 5, 1])
                 with c_prev:
                     st.button(
-                        "◀", key="prev_sample", on_click=cb_step_sample, args=(-1,), width="stretch"
+                        "◀",
+                        key="prev_sample",
+                        on_click=cb_step_sample,
+                        args=(-1,),
+                        width="stretch",
+                        help="Previous sample",
                     )
                 with c_next:
                     st.button(
-                        "▶", key="next_sample", on_click=cb_step_sample, args=(1,), width="stretch"
+                        "▶",
+                        key="next_sample",
+                        on_click=cb_step_sample,
+                        args=(1,),
+                        width="stretch",
+                        help="Next sample",
                     )
                 with c_sel:
                     sample = st.selectbox(
@@ -679,12 +703,19 @@ with tab_tune:
                         samples,
                         key="sample_selectbox",
                         label_visibility="collapsed",
+                        help="Choose which sample to preview.",
                     )
                 st.caption(f"Sample {samples.index(sample) + 1} / {len(samples)}")
 
             with st.container(border=True):
                 st.markdown("##### Tissue & thresholds")
-                region = st.radio("Tissue", TISSUES, key="region_select", horizontal=True)
+                region = st.radio(
+                    "Tissue",
+                    TISSUES,
+                    key="region_select",
+                    horizontal=True,
+                    help="Tissue whose thresholds you are editing; the preview is limited to it.",
+                )
 
                 threshold_mode = st.radio(
                     "Threshold mode",
@@ -707,6 +738,7 @@ with tab_tune:
                         on_click=cb_reset,
                         args=(region, threshold_mode),
                         width="stretch",
+                        help="Restore the default FITC/TRITC ranges for this tissue.",
                     )
                 with b2:
                     st.button(
@@ -733,16 +765,21 @@ with tab_tune:
                     max_value=max(1, len(samples)),
                     value=min(4, max(1, len(samples))),
                     step=1,
+                    help="How many randomly chosen samples to show at the current thresholds.",
                 )
                 s1, s2 = st.columns(2)
                 with s1:
-                    if st.button("Draw samples", width="stretch"):
+                    if st.button(
+                        "Draw samples",
+                        width="stretch",
+                        help="Pick a new random set of samples for the spot-check.",
+                    ):
                         rng = np.random.default_rng()
                         st.session_state["spot_samples"] = rng.choice(
                             samples, size=min(int(n_spot), len(samples)), replace=False
                         ).tolist()
                 with s2:
-                    if st.button("Clear", width="stretch"):
+                    if st.button("Clear", width="stretch", help="Remove the spot-check images."):
                         st.session_state.pop("spot_samples", None)
 
         thr = build_threshold_dict(threshold_mode)
@@ -753,15 +790,24 @@ with tab_tune:
             v1, v2, v3 = st.columns(3)
             with v1:
                 auto_crop = st.checkbox(
-                    "Auto-crop to selected tissue", value=True, key="auto_crop_preview"
+                    "Auto-crop to selected tissue",
+                    value=True,
+                    key="auto_crop_preview",
+                    help="Zoom the preview to the bounding box of the selected tissue.",
                 )
             with v2:
                 show_masks = st.checkbox(
-                    "Show threshold-only masks", value=False, key="show_threshold_only"
+                    "Show threshold-only masks",
+                    value=True,
+                    key="show_threshold_only",
+                    help="Also show the binary mask from the intensity threshold alone.",
                 )
             with v3:
                 show_hist = st.checkbox(
-                    "Show intensity distributions", value=True, key="show_intensity_hist"
+                    "Show intensity distributions",
+                    value=False,
+                    key="show_intensity_hist",
+                    help="Plot each channel's intensity density with the current range marked.",
                 )
 
             try:
