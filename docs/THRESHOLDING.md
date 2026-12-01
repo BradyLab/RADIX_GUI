@@ -24,22 +24,22 @@ background, and no further.**
 1. **Run segmentation first** (tab 1). Threshold tuning needs the prediction
    masks.
 2. **Choose a threshold mode** and stick with it for the whole dataset.
-   - *Raw intensity*: the same absolute cutoff for every image. Works best
+   - **Raw**: the same absolute cutoff for every image. Works best
      when all images were taken with the same microscope settings.
-   - *Normalized intensity*: each image is rescaled to 0–100% first, which
+   - **Normalized**: each image is rescaled to 0–100% first, which
      evens out brightness differences between images.
    - Either way, the reported intensities are measured on the raw data.
 3. **Pick a tissue** and turn on **Auto-crop** so you can see thin layers
    like the endodermis clearly.
-4. **Turn on "Show threshold-only masks".** The white-on-black view shows
+4. **Keep the threshold-only masks on** (the default). The white-on-black view shows
    exactly which pixels pass the threshold, which makes it easier to judge
    than the colour overlay.
 5. **Raise the FITC minimum** slowly, watching the threshold-only mask. Stop
    once the walls stand out as clean outlines and the space between them is
    mostly black. Do the same for TRITC.
-6. **Optional: check the intensity distribution.** "Show intensity
-   distributions" plots the pixel intensities in the tissue. Background
-   usually forms a large peak at the low end, and a good minimum sits just
+6. **Optional: check the intensity distribution.** Turn on the
+   intensity-distribution plots to see the pixel intensities in the tissue.
+   Background usually forms a large peak at the low end, and a good minimum sits just
    past that peak.
 7. **Optional: start from a suggestion.** "Percentile suggestions" computes
    intensity percentiles for each tissue across all samples. In raw mode you
