@@ -44,6 +44,13 @@ OVERLAY_COLORS = {"FITC": [0, 255, 0], "TRITC": [255, 0, 0]}
 LINE_COLORS = {"FITC": "#2ca02c", "TRITC": "#d62728"}
 TISSUES = ["Epidermis", "Exodermis", "Endodermis", "Cortex", "Vascular"]
 
+THRESHOLD_GUIDE_PATH = Path(__file__).resolve().parent / "docs" / "THRESHOLDING.md"
+try:
+    # Drop the file's top-level title; the expander label already says it
+    THRESHOLD_GUIDE = THRESHOLD_GUIDE_PATH.read_text(encoding="utf-8").partition("\n")[2]
+except OSError:
+    THRESHOLD_GUIDE = "Threshold guide not found (docs/THRESHOLDING.md)."
+
 RAW = "Raw intensity"
 NORM = "Normalized intensity"
 
@@ -685,6 +692,9 @@ with tab_seg:
 threshold_mode = st.session_state.get("threshold_mode", RAW)
 
 with tab_tune:
+    with st.expander("📖 How to set thresholds", expanded=False):
+        st.markdown(THRESHOLD_GUIDE)
+
     if not samples:
         st.info(
             f"No prediction files found in `{PRED_DIR}`. Run segmentation in the "
