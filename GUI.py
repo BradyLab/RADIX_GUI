@@ -779,9 +779,7 @@ with tab_tune:
                             samples, size=min(int(n_spot), len(samples)), replace=False
                         ).tolist()
                 with s2:
-                    if st.button(
-                        "Clear", width="stretch", help="Remove the spot-check images."
-                    ):
+                    if st.button("Clear", width="stretch", help="Remove the spot-check images."):
                         st.session_state.pop("spot_samples", None)
 
         thr = build_threshold_dict(threshold_mode)
