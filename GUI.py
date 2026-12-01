@@ -120,6 +120,11 @@ with st.sidebar.expander("Channel file names", expanded=False):
             ", ".join(_file_aliases.get(_ch, [])),
             key=f"alias_{_ch}_{DATA_DIR}",
             placeholder="e.g. cell_wall" if _ch == "DAPI" else "",
+            help=(
+                f"Text that identifies the {_ch} TIFF in each sample folder, "
+                "matched against the filename. Leave blank if your files already "
+                "use the built-in names. Separate several keywords with commas."
+            ),
         )
 set_channel_aliases(_ui_aliases)
 ALIAS_KEY = tuple(sorted((k, tuple(v)) for k, v in get_user_channel_aliases().items()))
@@ -572,9 +577,23 @@ with tab_seg:
         "Save segmentation preview PNGs",
         value=False,
         key="seg_save_vis",
+        help=(
+            "Also save a colour-coded PNG of the predicted tissues for each sample "
+            "(in the 'vis' folder under the segmentation output). Useful for "
+            "checking segmentation quality; slows the run slightly."
+        ),
     )
 
-    run_segmentation = st.button("Run segmentation", type="primary")
+    run_segmentation = st.button(
+        "Run segmentation",
+        type="primary",
+        help=(
+            "Run the RADIX model on every sample in the image folder and save one "
+            "tissue mask (.npy) per sample to the prediction folder. Existing "
+            "predictions are overwritten. Needed once before threshold tuning "
+            "and batch export."
+        ),
+    )
 
     if run_segmentation:
         if not Path(seg_input_dir).exists():
@@ -944,10 +963,22 @@ with tab_batch:
             "Include thresholds in output",
             value=True,
             key="include_thresholds_output",
+            help=(
+                "Add the threshold mode and each tissue's FITC/TRITC min/max as "
+                "columns in the CSV, so you have a record of the settings that "
+                "produced these numbers. Recommended."
+            ),
         )
 
         run_barrier_batch = st.button(
-            f"Run barrier intensity batch ({len(samples)} samples)", type="primary"
+            f"Run barrier intensity batch ({len(samples)} samples)",
+            type="primary",
+            help=(
+                "Measure FITC/TRITC intensity in every tissue of every sample using "
+                "the thresholds above: mean raw intensity, mean intensity of positive "
+                "pixels and fraction of positive pixels, plus root and tissue areas "
+                "(in pixels). Samples that fail are listed with an Error column."
+            ),
         )
 
         if run_barrier_batch:
@@ -1017,4 +1048,5 @@ with tab_batch:
                 data=result_df.to_csv(index=False).encode("utf-8"),
                 file_name="barrier_intensity_results.csv",
                 mime="text/csv",
+                help="Save the results table as a CSV (one row per sample) for analysis in Excel, R or Python.",
             )
