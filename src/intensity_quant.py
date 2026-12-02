@@ -351,8 +351,6 @@ def measure_barrier_intensity_batch(
       (no threshold applied).
     - ``{tissue}_{ch}_thresholded_raw_mean``: mean raw intensity of only the
       pixels inside the threshold range.
-
-    Plus ``{tissue}_FITC_TRITC_ratio`` (ratio of the two ``raw_mean`` values).
     ``imputed_channels`` were zero-filled (absent TIFF): their stats are NaN.
     """
     ch_idx = {"TRITC": 0, "FITC": 1, "DAPI": 2}
@@ -392,16 +390,6 @@ def measure_barrier_intensity_batch(
             rows[f"{prefix}_thresholded_raw_mean"] = (
                 float(np.mean(positive_vals)) if positive_vals.size else np.nan
             )
-
-    # FITC/TRITC ratio per tissue (lignin vs suberin balance)
-    for tissue in BARRIER_TISSUES:
-        fitc = rows.get(f"{tissue}_FITC_raw_mean", np.nan)
-        tritc = rows.get(f"{tissue}_TRITC_raw_mean", np.nan)
-        rows[f"{tissue}_FITC_TRITC_ratio"] = (
-            float(fitc / tritc)
-            if (not np.isnan(fitc) and not np.isnan(tritc) and tritc > 0)
-            else np.nan
-        )
 
     return rows
 

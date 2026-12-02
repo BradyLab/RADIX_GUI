@@ -78,7 +78,6 @@ def test_barrier_intensity_imputed_channel_is_nan_other_channel_measured(bio7):
         raw, bio7, "Raw intensity", thr, imputed_channels=("TRITC",)
     )
     assert np.isnan(rows["Endodermis_TRITC_raw_mean"])
-    assert np.isnan(rows["Endodermis_FITC_TRITC_ratio"])
     assert rows["Endodermis_FITC_raw_mean"] == pytest.approx(1000.0)
 
 
@@ -97,7 +96,7 @@ def test_barrier_intensity_reports_only_mean_columns(bio7):
         for t in BARRIER_TISSUES
         for ch in ("TRITC", "FITC")
         for stat in ("raw_mean", "thresholded_raw_mean")
-    } | {f"{t}_FITC_TRITC_ratio" for t in BARRIER_TISSUES}
+    }
     assert set(rows) == expected
     assert rows["Endodermis_FITC_thresholded_raw_mean"] == pytest.approx(1000.0)
 
