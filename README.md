@@ -58,6 +58,14 @@ alternate names are also recognized:
 | FITC    | `FITC`, `GFP`            |
 | TRITC   | `TRITC`, `RFP`           |
 
+**Have Zeiss `.czi` files instead?** Put them in the `data` folder (directly,
+or inside a subfolder) and open the **0 · Get the right files** tab, then click
+*Convert .czi files*. Each one is split into DAPI / FITC / TRITC TIFFs in its
+own sample folder, with pixel size kept in the TIFFs and the full CZI metadata
+saved next to them as `<sample>_czi_metadata.xml`. Your `.czi` files are not
+changed. Z-stacks are flattened by max projection. The same conversion is
+available from a terminal: `python czi_to_tiff.py data`.
+
 A sample is skipped if all 3 channels aren't found — the app will tell you
 which ones are missing. If your imaging setup produces a different channel
 (e.g. brightfield) instead of one of the three above, contact Stefan before
