@@ -984,10 +984,11 @@ with tab_batch:
             f"Run barrier intensity batch ({len(samples)} samples)",
             type="primary",
             help=(
-                "Measure FITC/TRITC intensity in every tissue of every sample using "
-                "the thresholds above: mean raw intensity, mean intensity of positive "
-                "pixels and fraction of positive pixels, plus root and tissue areas "
-                "(in pixels). Samples that fail are listed with an Error column."
+                "Measure FITC/TRITC intensity in every tissue of every sample: "
+                "<tissue>_<channel>_raw_mean (whole tissue, no threshold) and "
+                "<tissue>_<channel>_thresholded_raw_mean (only pixels inside the "
+                "threshold range), plus root and tissue areas (in pixels). "
+                "Samples that fail are listed with an Error column."
             ),
         )
 
