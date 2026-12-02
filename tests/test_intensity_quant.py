@@ -78,8 +78,27 @@ def test_barrier_intensity_imputed_channel_is_nan_other_channel_measured(bio7):
         raw, bio7, "Raw intensity", thr, imputed_channels=("TRITC",)
     )
     assert np.isnan(rows["Endodermis_TRITC_raw_mean"])
-    assert np.isnan(rows["Endodermis_FITC_TRITC_ratio"])
     assert rows["Endodermis_FITC_raw_mean"] == pytest.approx(1000.0)
+
+
+def test_barrier_intensity_reports_only_mean_columns(bio7):
+    """Each tissue/channel gets exactly raw_mean and thresholded_raw_mean."""
+    from src.intensity_quant import BARRIER_TISSUES, measure_barrier_intensity_batch
+
+    shape = bio7["Whole Root"].shape
+    raw = np.full((*shape, 3), 1000.0, dtype=np.float32)
+    thr = {(t, ch): (500.0, np.inf) for t in BARRIER_TISSUES for ch in ("TRITC", "FITC")}
+
+    rows = measure_barrier_intensity_batch(raw, bio7, "Raw intensity", thr)
+
+    expected = {
+        f"{t}_{ch}_{stat}"
+        for t in BARRIER_TISSUES
+        for ch in ("TRITC", "FITC")
+        for stat in ("raw_mean", "thresholded_raw_mean")
+    }
+    assert set(rows) == expected
+    assert rows["Endodermis_FITC_thresholded_raw_mean"] == pytest.approx(1000.0)
 
 
 class TestBarrierCompleteness:
