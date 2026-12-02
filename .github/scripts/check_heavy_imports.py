@@ -20,10 +20,12 @@ MODULES = [
     "pytorch_lightning",
     "segmentation_models_pytorch",
     "streamlit",
+    "czifile",
     # project modules that need the above
     "src.lightning_module",
     "src.unet_dataset",
     "src.augmentation",
+    "src.czi_convert",
 ]
 
 failures = []
