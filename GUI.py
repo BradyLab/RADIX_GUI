@@ -13,6 +13,12 @@ from src.config import (
     load_channel_aliases_file,
     set_channel_aliases,
 )
+from src.czi_convert import (
+    convert_all,
+    find_czi_files,
+    is_converted,
+    plan_sample,
+)
 from src.intensity_quant import (
     BARRIER_TISSUES,
     compute_threshold_percentile_suggestions,
@@ -511,9 +517,99 @@ def suggestions_panel(region, threshold_mode):
 # -------------------------
 # TABS
 # -------------------------
-tab_seg, tab_tune, tab_batch = st.tabs(
-    ["1 · Segmentation", "2 · Threshold tuning", "3 · Batch & export"]
+tab_files, tab_seg, tab_tune, tab_batch = st.tabs(
+    ["0 · Get the right files", "1 · Segmentation", "2 · Threshold tuning", "3 · Batch & export"]
 )
+
+
+# =========================
+# TAB 0: GET THE RIGHT FILES (.czi -> per-channel TIFFs)
+# =========================
+with tab_files:
+    st.markdown("### Get the right files")
+    st.caption(
+        "RADIX reads one TIFF per channel. If your images are Zeiss `.czi` files, this "
+        "finds them in the image folder (at its root or inside sample folders) and splits "
+        "them into DAPI / FITC / TRITC TIFFs. Your `.czi` files are never modified. "
+        "Pixel size and the original metadata are kept."
+    )
+
+    for _msg in st.session_state.pop("czi_flash", []):
+        _kind, _text = _msg
+        getattr(st, _kind)(_text)
+
+    _czis = find_czi_files(DATA_DIR)
+    if not _czis:
+        st.info(
+            f"No `.czi` files found in `{DATA_DIR}`. If your images are already TIFFs, skip to tab 1."
+        )
+    else:
+        _rows = []
+        for _c in _czis:
+            _out, _name = plan_sample(_c, DATA_DIR, _czis)
+            _rows.append(
+                {
+                    ".czi file": str(_c.relative_to(DATA_DIR)),
+                    "Sample folder": _out.name,
+                    "Status": "already converted" if is_converted(_out, _name) else "to convert",
+                }
+            )
+        _todo = sum(r["Status"] == "to convert" for r in _rows)
+        st.caption(f"{len(_czis)} `.czi` file(s) found, {_todo} still to convert.")
+        st.dataframe(pd.DataFrame(_rows), hide_index=True, width="stretch")
+
+        _zc, _oc = st.columns(2)
+        with _zc:
+            _z_mode = st.radio(
+                "Z-stacks",
+                ["max", "keep"],
+                format_func=lambda m: (
+                    "Max projection (recommended)" if m == "max" else "Keep every plane (3D)"
+                ),
+                key="czi_z_mode",
+                help="The model works on flat 2D images, so z-stacks are flattened by default.",
+            )
+        with _oc:
+            _overwrite = st.checkbox(
+                "Redo files that are already converted",
+                value=False,
+                key="czi_overwrite",
+            )
+        st.caption(
+            "Channels are identified with the DAPI / FITC / TRITC names (including any you "
+            'added under "Channel file names" in the sidebar), then by emission wavelength.'
+        )
+
+        if st.button("Convert .czi files", type="primary", disabled=not (_todo or _overwrite)):
+            _bar = st.progress(0.0, text="Starting...")
+
+            def _progress(done, total, czi):
+                _bar.progress(
+                    done / max(total, 1),
+                    text=f"Converting {czi.name}..." if czi else "Done",
+                )
+
+            _results = convert_all(DATA_DIR, _z_mode, _overwrite, _progress)
+            _bar.empty()
+
+            _msgs = []
+            _ok = [r for r in _results if r.outputs]
+            if _ok:
+                _msgs.append(
+                    (
+                        "success",
+                        f"Converted {len(_ok)} file(s) into "
+                        f"{sum(len(r.outputs) for r in _ok)} channel TIFF(s).",
+                    )
+                )
+            for _r in _results:
+                if _r.error:
+                    _msgs.append(("error", f"`{_r.czi.name}` failed: {_r.error}"))
+                for _w in _r.warnings:
+                    _msgs.append(("warning", f"`{_r.czi.name}`: {_w}"))
+            st.session_state["czi_flash"] = _msgs
+            scan_image_folders.clear()
+            st.rerun()
 
 
 # =========================
