@@ -345,7 +345,14 @@ def measure_barrier_intensity_batch(
     threshold_dict,
     imputed_channels=(),
 ):
-    """``imputed_channels`` were zero-filled (absent TIFF): their stats are NaN."""
+    """Per tissue and channel (FITC, TRITC), two intensity columns:
+
+    - ``{tissue}_{ch}_raw_mean``: mean raw intensity over the whole tissue mask
+      (no threshold applied).
+    - ``{tissue}_{ch}_thresholded_raw_mean``: mean raw intensity of only the
+      pixels inside the threshold range.
+    ``imputed_channels`` were zero-filled (absent TIFF): their stats are NaN.
+    """
     ch_idx = {"TRITC": 0, "FITC": 1, "DAPI": 2}
     rows = {}
 
@@ -356,13 +363,7 @@ def measure_barrier_intensity_batch(
             prefix = f"{tissue}_{ch}"
 
             if ch in imputed_channels:
-                for stat in (
-                    "raw_mean",
-                    "raw_std",
-                    "signal_spatial_cv",
-                    "thresholded_raw_mean",
-                    "thresholded_frac",
-                ):
+                for stat in ("raw_mean", "thresholded_raw_mean"):
                     rows[f"{prefix}_{stat}"] = np.nan
                 continue
 
@@ -385,28 +386,10 @@ def measure_barrier_intensity_batch(
 
             positive_vals = img_raw[positive_mask]
 
-            mean_val = float(np.mean(raw_vals))
-            rows[f"{prefix}_raw_mean"] = mean_val
-            rows[f"{prefix}_raw_std"] = float(np.std(raw_vals))
-            rows[f"{prefix}_signal_spatial_cv"] = (
-                float(np.std(raw_vals) / mean_val) if mean_val > 0 else np.nan
-            )
+            rows[f"{prefix}_raw_mean"] = float(np.mean(raw_vals))
             rows[f"{prefix}_thresholded_raw_mean"] = (
                 float(np.mean(positive_vals)) if positive_vals.size else np.nan
             )
-            rows[f"{prefix}_thresholded_frac"] = (
-                float(positive_vals.size / raw_vals.size) if raw_vals.size > 0 else np.nan
-            )
-
-    # FITC/TRITC ratio per tissue (lignin vs suberin balance)
-    for tissue in BARRIER_TISSUES:
-        fitc = rows.get(f"{tissue}_FITC_raw_mean", np.nan)
-        tritc = rows.get(f"{tissue}_TRITC_raw_mean", np.nan)
-        rows[f"{tissue}_FITC_TRITC_ratio"] = (
-            float(fitc / tritc)
-            if (not np.isnan(fitc) and not np.isnan(tritc) and tritc > 0)
-            else np.nan
-        )
 
     return rows
 

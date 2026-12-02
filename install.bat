@@ -41,6 +41,8 @@ call "%CONDA_EXE%" tos accept --override-channels --channel https://repo.anacond
 :: -- Create environment (skip if it already exists) ---------------
 :: -- Pinned to the exact Python version this was tested against. --
 set PYTHON_VERSION=3.14.10
+:: Any 3.14.x is accepted in an existing environment (keep in sync with PYTHON_VERSION).
+set REQUIRED_PY=3.14
 call "%CONDA_EXE%" env list | findstr /R /C:"^%ENV_NAME% " >nul
 if errorlevel 1 (
     :: --override-channels -c conda-forge avoids Anaconda's defaults
@@ -49,8 +51,23 @@ if errorlevel 1 (
     call "%CONDA_EXE%" create -n %ENV_NAME% --override-channels -c conda-forge python=%PYTHON_VERSION% -y
     if errorlevel 1 goto :error
 ) else (
-    echo  Environment "%ENV_NAME%" already exists - reusing it.
+    echo  Environment "%ENV_NAME%" already exists - checking its Python version.
 )
+
+:: -- Check the environment's Python version -----------------------
+:: -- An older "radix" environment (e.g. Python 3.11) would be ------
+:: -- reused silently and fail later with confusing pip errors. -----
+set ENV_PY=
+for /f "delims=" %%v in ('call "%CONDA_EXE%" run -n %ENV_NAME% python -c "import platform; print(platform.python_version())"') do set ENV_PY=%%v
+if "%ENV_PY%"=="" set ENV_PY=unknown
+set ENV_PY_MAJOR=
+set ENV_PY_MINOR=
+for /f "tokens=1,2 delims=." %%a in ("%ENV_PY%") do (
+    set ENV_PY_MAJOR=%%a
+    set ENV_PY_MINOR=%%b
+)
+if not "%ENV_PY_MAJOR%.%ENV_PY_MINOR%"=="%REQUIRED_PY%" goto :wrong_python
+echo  Python %ENV_PY% - OK.
 
 :: -- Install PyTorch: CUDA build if an NVIDIA GPU is present, -----
 :: -- CPU build otherwise. Both pinned to the exact versions this --
@@ -94,5 +111,21 @@ exit /b 0
 :error
 echo.
 echo  ERROR: Installation failed. Check the output above.
+pause
+exit /b 1
+
+:wrong_python
+echo.
+echo  ERROR: Wrong Python version in the "%ENV_NAME%" environment.
+echo     Found:     Python %ENV_PY%
+echo     Accepted:  Python %REQUIRED_PY%.x  (tested with %PYTHON_VERSION%)
+echo.
+echo  To fix, open Anaconda Prompt and run:
+echo     conda env remove -n %ENV_NAME% -y
+echo  then run install.bat again. It will create a new "%ENV_NAME%"
+echo  environment with the correct Python version.
+echo.
+echo  Note: other RADIX copies on this computer that use the
+echo  "%ENV_NAME%" environment will use the new one as well.
 pause
 exit /b 1

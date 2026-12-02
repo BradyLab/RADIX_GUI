@@ -98,6 +98,14 @@ In the app:
    predicted tissue overlays (FITC/TRITC), and the "Barrier intensity
    quantification" panel to measure and export intensities per tissue.
 
+### Setting thresholds
+
+Before exporting, set the FITC/TRITC thresholds in the **Threshold tuning**
+tab. In short: raise the minimum until the cell-wall pixels are separated
+from the background, and stop there. A few background pixels left in are
+fine. See [docs/THRESHOLDING.md](docs/THRESHOLDING.md) for the full guide
+(also available in the app under "How to set thresholds").
+
 ## Where your results go
 
 Everything is written next to your `data` folder, in a sibling `ml` folder:

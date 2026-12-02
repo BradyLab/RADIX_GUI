@@ -11,6 +11,8 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_NAME=radix
 PYTHON_VERSION=3.14.10
+# Any 3.14.x is accepted in an existing environment (derived from PYTHON_VERSION).
+REQUIRED_PY="${PYTHON_VERSION%.*}"
 TORCH_VERSION=2.14.1
 TORCHVISION_VERSION=0.29.1
 TORCHAUDIO_VERSION=2.11.0
@@ -58,7 +60,7 @@ echo " Found conda: $CONDA_EXE"
 
 # -- Create environment (skip if it already exists) ---------------
 if "$CONDA_EXE" env list | grep -qE "^${ENV_NAME} "; then
-    echo " Environment \"$ENV_NAME\" already exists - reusing it."
+    echo " Environment \"$ENV_NAME\" already exists - checking its Python version."
 else
     # --override-channels -c conda-forge avoids Anaconda's defaults
     # channels entirely, so the ToS gate never comes up regardless of
@@ -71,6 +73,33 @@ else
         exit 1
     fi
 fi
+
+# -- Check the environment's Python version -----------------------
+# -- An older "radix" environment (e.g. Python 3.11) would be ------
+# -- reused silently and fail later with confusing pip errors. -----
+ENV_PY=$("$CONDA_EXE" run -n "$ENV_NAME" python -c "import platform; print(platform.python_version())" 2>/dev/null | tail -n 1)
+[ -z "$ENV_PY" ] && ENV_PY="unknown"
+case "$ENV_PY" in
+    "$REQUIRED_PY".*)
+        echo " Python $ENV_PY - OK."
+        ;;
+    *)
+        echo ""
+        echo " ERROR: Wrong Python version in the \"$ENV_NAME\" environment."
+        echo "    Found:     Python $ENV_PY"
+        echo "    Accepted:  Python $REQUIRED_PY.x  (tested with $PYTHON_VERSION)"
+        echo ""
+        echo " To fix, open Terminal and run:"
+        echo "    conda env remove -n $ENV_NAME -y"
+        echo " then run install_RADIX.command again. It will create a new"
+        echo " \"$ENV_NAME\" environment with the correct Python version."
+        echo ""
+        echo " Note: other RADIX copies on this computer that use the"
+        echo " \"$ENV_NAME\" environment will use the new one as well."
+        read -p " Press Enter to close..."
+        exit 1
+        ;;
+esac
 
 # -- Install PyTorch (CPU/MPS build — Apple Silicon uses MPS automatically) --
 echo ""

@@ -50,6 +50,13 @@ OVERLAY_COLORS = {"FITC": [0, 255, 0], "TRITC": [255, 0, 0]}
 LINE_COLORS = {"FITC": "#2ca02c", "TRITC": "#d62728"}
 TISSUES = ["Epidermis", "Exodermis", "Endodermis", "Cortex", "Vascular"]
 
+THRESHOLD_GUIDE_PATH = Path(__file__).resolve().parent / "docs" / "THRESHOLDING.md"
+try:
+    # Drop the file's top-level title; the expander label already says it
+    THRESHOLD_GUIDE = THRESHOLD_GUIDE_PATH.read_text(encoding="utf-8").partition("\n")[2]
+except OSError:
+    THRESHOLD_GUIDE = "Threshold guide not found (docs/THRESHOLDING.md)."
+
 RAW = "Raw intensity"
 NORM = "Normalized intensity"
 
@@ -68,9 +75,10 @@ data_dir_input = st.sidebar.text_input(
     "data",
     key="data_dir",
     help=(
-        "Folder containing one subfolder per sample, each with its "
-        "TRITC/FITC/DAPI TIFF files. Defaults to the 'data' folder next "
-        "to this app — copy your images there, or type a full path."
+        "Folder with one subfolder per sample; each subfolder holds that "
+        "sample's TRITC, FITC and DAPI TIFFs. Default: the 'data' folder "
+        "next to this app. Copy your images there or paste a full path "
+        "(e.g. C:\\Users\\you\\experiment\\data)."
     ),
 )
 
@@ -79,9 +87,9 @@ model_dir_input = st.sidebar.text_input(
     "model",
     key="model_dir",
     help=(
-        "Defaults to the bundled 'model' folder next to this app "
-        "(contains the trained RADIX checkpoint). Only change this if "
-        "you were given a different checkpoint."
+        "Trained RADIX model used for segmentation. Default: the bundled "
+        "'model' folder next to this app. Leave as is unless you were "
+        "given a different checkpoint (.ckpt) to try."
     ),
 )
 
@@ -90,8 +98,9 @@ pred_dir_override = st.sidebar.text_input(
     "",
     key="pred_dir_override",
     help=(
-        "By default predictions are saved to <image_folder>/../ml/predictions/. "
-        "Set this only if your predictions are stored somewhere else."
+        "Where segmentation masks (.npy) are written and read. Blank = "
+        "'ml/predictions' next to your image folder (shown below). Only set "
+        "this to reuse predictions saved somewhere else."
     ),
 )
 
@@ -124,6 +133,11 @@ with st.sidebar.expander("Channel file names", expanded=False):
             ", ".join(_file_aliases.get(_ch, [])),
             key=f"alias_{_ch}_{DATA_DIR}",
             placeholder="e.g. cell_wall" if _ch == "DAPI" else "",
+            help=(
+                f"Text that identifies the {_ch} TIFF in each sample folder, "
+                "matched against the filename. Leave blank if your files already "
+                "use the built-in names. Separate several keywords with commas."
+            ),
         )
 set_channel_aliases(_ui_aliases)
 ALIAS_KEY = tuple(sorted((k, tuple(v)) for k, v in get_user_channel_aliases().items()))
@@ -219,8 +233,9 @@ def threshold_slider(tissue, ch, mode):
         label, step = f"{ch} normalized threshold (%)", 1
 
     tip = (
-        f"Pixels with {ch} intensity inside this range count as positive. "
-        "Drag the slider or type exact Min / Max values in the boxes beside it. "
+        f"Pixels in this tissue whose {ch} intensity falls inside the range are "
+        "counted as positive (highlighted in the preview). Drag the slider or type "
+        "exact Min / Max values in the boxes beside it. "
         + (
             "Values are raw 16-bit intensities (0–65535)."
             if mode == RAW
@@ -437,7 +452,7 @@ def suggestions_panel(region, threshold_mode):
 
     if st.button(
         "Compute suggestions from all images",
-        help="Scan every sample and tabulate intensity percentiles per tissue/channel. May be slow.",
+        help="Pools the raw FITC/TRITC pixel intensities of each tissue across all samples and lists percentiles (p50–p99). Use these as data-driven minimum thresholds. Takes a while on large datasets.",
     ):
         st.session_state.pop("sugg_msg", None)
         with st.spinner("Scanning all samples for intensity statistics..."):
@@ -491,7 +506,7 @@ def suggestions_panel(region, threshold_mode):
             pcols,
             index=min(2, len(pcols) - 1),
             key="apply_pcol",
-            help="Percentile of the pixel intensities to use as the lower threshold (max is set to 65535).",
+            help="Pixels brighter than this percentile count as positive. E.g. p90 marks the brightest 10% of that tissue's pixels. The maximum is set to 65535 (no upper cap).",
         )
         a1, a2 = st.columns(2)
         # Plain buttons + st.rerun (not on_click): the sliders live outside this
@@ -500,7 +515,7 @@ def suggestions_panel(region, threshold_mode):
             if st.button(
                 "Apply to this tissue",
                 width="stretch",
-                help="Set the selected percentile as the minimum for the current tissue.",
+                help="Use the chosen percentile as the minimum for FITC and TRITC in the selected tissue only.",
             ):
                 cb_apply_suggestion(pcol, "tissue", region)
                 st.rerun()
@@ -508,7 +523,7 @@ def suggestions_panel(region, threshold_mode):
             if st.button(
                 "Apply to all",
                 width="stretch",
-                help="Set the selected percentile as the minimum for every tissue.",
+                help="Use the chosen percentile as the minimum for FITC and TRITC in every tissue, each with its own value from the table.",
             ):
                 cb_apply_suggestion(pcol, "all", region)
                 st.rerun()
@@ -665,9 +680,23 @@ with tab_seg:
         "Save segmentation preview PNGs",
         value=False,
         key="seg_save_vis",
+        help=(
+            "Also save a colour-coded PNG of the predicted tissues for each sample "
+            "(in the 'vis' folder under the segmentation output). Useful for "
+            "checking segmentation quality; slows the run slightly."
+        ),
     )
 
-    run_segmentation = st.button("Run segmentation", type="primary")
+    run_segmentation = st.button(
+        "Run segmentation",
+        type="primary",
+        help=(
+            "Run the RADIX model on every sample in the image folder and save one "
+            "tissue mask (.npy) per sample to the prediction folder. Existing "
+            "predictions are overwritten. Needed once before threshold tuning "
+            "and batch export."
+        ),
+    )
 
     if run_segmentation:
         if not Path(seg_input_dir).exists():
@@ -759,6 +788,9 @@ with tab_seg:
 threshold_mode = st.session_state.get("threshold_mode", RAW)
 
 with tab_tune:
+    with st.expander("📖 How to set thresholds", expanded=False):
+        st.markdown(THRESHOLD_GUIDE)
+
     if not samples:
         st.info(
             f"No prediction files found in `{PRED_DIR}`. Run segmentation in the "
@@ -782,7 +814,7 @@ with tab_tune:
                         on_click=cb_step_sample,
                         args=(-1,),
                         width="stretch",
-                        help="Previous sample",
+                        help="Previous sample in the list",
                     )
                 with c_next:
                     st.button(
@@ -791,7 +823,7 @@ with tab_tune:
                         on_click=cb_step_sample,
                         args=(1,),
                         width="stretch",
-                        help="Next sample",
+                        help="Next sample in the list",
                     )
                 with c_sel:
                     sample = st.selectbox(
@@ -799,7 +831,7 @@ with tab_tune:
                         samples,
                         key="sample_selectbox",
                         label_visibility="collapsed",
-                        help="Choose which sample to preview.",
+                        help="Sample shown in the preview. Thresholds are shared across all samples, so check several before running the batch.",
                     )
                 st.caption(f"Sample {samples.index(sample) + 1} / {len(samples)}")
 
@@ -810,7 +842,7 @@ with tab_tune:
                     TISSUES,
                     key="region_select",
                     horizontal=True,
-                    help="Tissue whose thresholds you are editing; the preview is limited to it.",
+                    help="Tissue whose FITC/TRITC thresholds you are editing. Each tissue has its own thresholds, and only pixels inside this tissue's mask are highlighted.",
                 )
 
                 threshold_mode = st.radio(
@@ -819,8 +851,11 @@ with tab_tune:
                     key="threshold_mode",
                     horizontal=True,
                     help=(
-                        "Positive-pixel masks are generated from either raw or normalized "
-                        "images; intensities are always measured on raw data."
+                        "Raw: thresholds on the original 16-bit values (0–65535), "
+                        "comparable across samples. Normalized: each image is rescaled "
+                        "to 0–100% (1st–99.5th percentile), which evens out brightness "
+                        "differences between images. Either way, reported intensities "
+                        "are measured on the raw data."
                     ),
                 )
 
@@ -834,7 +869,7 @@ with tab_tune:
                         on_click=cb_reset,
                         args=(region, threshold_mode),
                         width="stretch",
-                        help="Restore the default FITC/TRITC ranges for this tissue.",
+                        help="Reset this tissue's FITC/TRITC ranges to the defaults (raw 600–65535, normalized 15–100%).",
                     )
                 with b2:
                     st.button(
@@ -842,7 +877,7 @@ with tab_tune:
                         on_click=cb_copy_to_all,
                         args=(region, threshold_mode),
                         width="stretch",
-                        help="Apply this tissue's FITC/TRITC ranges to every tissue.",
+                        help="Copy this tissue's FITC/TRITC ranges to all other tissues, overwriting their current values.",
                     )
 
                 st.caption(
@@ -861,21 +896,21 @@ with tab_tune:
                     max_value=max(1, len(samples)),
                     value=min(4, max(1, len(samples))),
                     step=1,
-                    help="How many randomly chosen samples to show at the current thresholds.",
+                    help="How many random samples to show with the current thresholds, as a quick check that they work beyond the sample you tuned on.",
                 )
                 s1, s2 = st.columns(2)
                 with s1:
                     if st.button(
                         "Draw samples",
                         width="stretch",
-                        help="Pick a new random set of samples for the spot-check.",
+                        help="Draw a new random set of samples for the spot-check.",
                     ):
                         rng = np.random.default_rng()
                         st.session_state["spot_samples"] = rng.choice(
                             samples, size=min(int(n_spot), len(samples)), replace=False
                         ).tolist()
                 with s2:
-                    if st.button("Clear", width="stretch", help="Remove the spot-check images."):
+                    if st.button("Clear", width="stretch", help="Hide the spot-check images."):
                         st.session_state.pop("spot_samples", None)
 
         thr = build_threshold_dict(threshold_mode)
@@ -889,21 +924,21 @@ with tab_tune:
                     "Auto-crop to selected tissue",
                     value=True,
                     key="auto_crop_preview",
-                    help="Zoom the preview to the bounding box of the selected tissue.",
+                    help="Zoom the preview to the selected tissue so thin layers like the endodermis are easier to judge.",
                 )
             with v2:
                 show_masks = st.checkbox(
                     "Show threshold-only masks",
                     value=True,
                     key="show_threshold_only",
-                    help="Also show the binary mask from the intensity threshold alone.",
+                    help="Also show positive pixels in white on black, without the image underneath, so it's easier to see exactly what passes the threshold.",
                 )
             with v3:
                 show_hist = st.checkbox(
                     "Show intensity distributions",
                     value=False,
                     key="show_intensity_hist",
-                    help="Plot each channel's intensity density with the current range marked.",
+                    help="Plot the distribution of pixel intensities in this tissue for each channel, with your threshold range marked (and percentile suggestions, if computed).",
                 )
 
             try:
@@ -1034,10 +1069,23 @@ with tab_batch:
             "Include thresholds in output",
             value=True,
             key="include_thresholds_output",
+            help=(
+                "Add the threshold mode and each tissue's FITC/TRITC min/max as "
+                "columns in the CSV, so you have a record of the settings that "
+                "produced these numbers. Recommended."
+            ),
         )
 
         run_barrier_batch = st.button(
-            f"Run barrier intensity batch ({len(samples)} samples)", type="primary"
+            f"Run barrier intensity batch ({len(samples)} samples)",
+            type="primary",
+            help=(
+                "Measure FITC/TRITC intensity in every tissue of every sample: "
+                "<tissue>_<channel>_raw_mean (whole tissue, no threshold) and "
+                "<tissue>_<channel>_thresholded_raw_mean (only pixels inside the "
+                "threshold range), plus root and tissue areas (in pixels). "
+                "Samples that fail are listed with an Error column."
+            ),
         )
 
         if run_barrier_batch:
@@ -1107,4 +1155,5 @@ with tab_batch:
                 data=result_df.to_csv(index=False).encode("utf-8"),
                 file_name="barrier_intensity_results.csv",
                 mime="text/csv",
+                help="Save the results table as a CSV (one row per sample) for analysis in Excel, R or Python.",
             )
