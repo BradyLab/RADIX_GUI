@@ -172,7 +172,7 @@ def identify_channels(infos: list[ChannelInfo], channels=CHANNELS) -> list[str |
 def find_czi_files(data_dir) -> list[Path]:
     """Every .czi under ``data_dir`` (root or any subfolder), hidden folders skipped."""
     root = Path(data_dir)
-    found = []
+    found: list[Path] = []
     if not root.is_dir():
         return found
     for dirpath, dirnames, filenames in os.walk(root):
