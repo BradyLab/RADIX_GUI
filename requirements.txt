@@ -54,7 +54,7 @@ markdown-it-py==4.3.0
 MarkupSafe==3.0.4
 matplotlib==3.11.2
 mdurl==0.1.2
-mpmath==1.4.1
+mpmath==1.3.0
 multidict==7.2.1
 narwhals==2.30.0
 natsort==8.4.0
