@@ -20,11 +20,23 @@ def test_no_predictions_shows_guidance(monkeypatch, tmp_path):
     app.run()
     assert not app.exception
     assert [t.label for t in app.tabs] == [
+        "0 · Get the right files",
         "1 · Segmentation",
         "2 · Threshold tuning",
         "3 · Batch & export",
     ]
     assert any("No prediction files found" in i.value for i in app.info)
+
+
+def test_files_tab_lists_czi_files(monkeypatch, tmp_path):
+    (tmp_path / "scan_01.czi").write_bytes(b"")
+    monkeypatch.chdir(APP_DIR)
+    app = AppTest.from_file(str(APP_DIR / "GUI.py"), default_timeout=60)
+    app.session_state["data_dir"] = str(tmp_path)
+    app.run()
+    assert not app.exception
+    assert any("1 `.czi` file(s) found" in c.value for c in app.caption)
+    assert [b for b in app.button if b.label == "Convert .czi files"]
 
 
 def test_loads_without_errors(at):

@@ -24,6 +24,7 @@ click==8.5.1
 colorama==0.4.6
 contourpy==1.4.0
 cycler==0.12.1
+czifile==2026.11.26
 fastremap==1.21.0
 filelock==4.3.2
 fill_voids==2.1.2
