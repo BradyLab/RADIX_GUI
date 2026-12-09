@@ -24,6 +24,7 @@ updates:
       # Major bumps stay as individual PRs so each can be judged on its own.
       python-minor-patch:
         update-types: ["minor", "patch"]
+        exclude-patterns: ["albucore", "mpmath"]
 
   - package-ecosystem: github-actions
     directory: "/" # scans .github/workflows
