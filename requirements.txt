@@ -84,7 +84,7 @@ python-multipart==0.0.34
 pytorch-lightning==2.6.6
 PyYAML==6.0.4
 referencing==0.37.0
-regex==2026.11.30
+regex==2026.12.2
 requests==2.34.2
 rich==15.0.0
 roifile==2026.11.6
