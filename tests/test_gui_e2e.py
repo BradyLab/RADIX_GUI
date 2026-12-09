@@ -38,9 +38,9 @@ def test_missing_folder_gives_guidance(page: Page, app_url):
     # selected tab back to the first one.
     # Match the folder name so we don't catch the stale notice for the default
     # "data" folder or the (hidden) "No prediction files found in" message.
-    expect(page.get_by_text(re.compile(r"No \.czi files found in\s*does_not_exist_xyz"))).to_be_visible(
-        timeout=LOAD_TIMEOUT
-    )
+    expect(
+        page.get_by_text(re.compile(r"No \.czi files found in\s*does_not_exist_xyz"))
+    ).to_be_visible(timeout=LOAD_TIMEOUT)
     open_tab(page, "Threshold tuning")
     expect(page.get_by_text("No prediction files found")).to_be_visible(timeout=LOAD_TIMEOUT)
 
