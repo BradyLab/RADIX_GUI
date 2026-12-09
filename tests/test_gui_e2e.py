@@ -20,7 +20,9 @@ def open_app(page: Page, app_url: str, data_dir: str | None):
 
 
 def open_tab(page: Page, name: str):
-    page.get_by_role("tab", name=re.compile(name)).click()
+    tab = page.get_by_role("tab", name=re.compile(name))
+    tab.click()
+    expect(tab).to_have_attribute("aria-selected", "true")
 
 
 def test_tabs_render(page: Page, app_url):
@@ -31,6 +33,14 @@ def test_tabs_render(page: Page, app_url):
 
 def test_missing_folder_gives_guidance(page: Page, app_url):
     open_app(page, app_url, data_dir="does_not_exist_xyz")
+    # Wait for the rerun triggered by the folder change to finish (tab 0 shows
+    # the missing-folder notice). Clicking earlier lets the rerun reset the
+    # selected tab back to the first one.
+    # Match the folder name so we don't catch the stale notice for the default
+    # "data" folder or the (hidden) "No prediction files found in" message.
+    expect(
+        page.get_by_text(re.compile(r"No \.czi files found in\s*does_not_exist_xyz"))
+    ).to_be_visible(timeout=LOAD_TIMEOUT)
     open_tab(page, "Threshold tuning")
     expect(page.get_by_text("No prediction files found")).to_be_visible(timeout=LOAD_TIMEOUT)
 
