@@ -24,6 +24,7 @@ from src.config import DATA_DIR_ENV, MODEL_DIR_ENV
 PREFERRED_PORT = 8501
 CONFIG_ENV = "RADIX_CONFIG"  # overrides the config.json location (tests)
 STARTUP_TIMEOUT_S = 120
+LOCK_PORT = 8599  # held by the running launcher; a 2nd launch fails to bind it
 
 
 def app_dir() -> Path:
@@ -42,12 +43,22 @@ def config_path() -> Path:
 
 
 def read_config(path: Path | None = None) -> dict:
-    """Return the installer's config, or {} if missing/unreadable."""
+    """Return the installer's config, or {} if missing/unreadable.
+
+    Inno Setup writes the file in the system ANSI code page, so fall back to that
+    when it isn't valid UTF-8 (e.g. an accented character in a username).
+    """
     try:
-        data = json.loads((path or config_path()).read_text(encoding="utf-8"))
-    except OSError, ValueError:
+        raw = (path or config_path()).read_bytes()
+    except OSError:
         return {}
-    return data if isinstance(data, dict) else {}
+    for encoding in ("utf-8-sig", "mbcs" if sys.platform == "win32" else "latin-1"):
+        try:
+            data = json.loads(raw.decode(encoding))
+            return data if isinstance(data, dict) else {}
+        except UnicodeDecodeError, ValueError:
+            continue
+    return {}
 
 
 def default_data_dir_fallback() -> Path:
@@ -73,6 +84,21 @@ def ensure_data_dir(env: dict) -> Path:
     except OSError:
         pass  # the GUI shows its own guidance for an unusable folder
     return path
+
+
+def acquire_instance_lock(port: int = LOCK_PORT) -> socket.socket | None:
+    """Bind a localhost port for the life of this process; None if already held.
+
+    Unlike a lock file this vanishes automatically if the launcher is killed.
+    """
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        sock.bind(("127.0.0.1", port))
+        sock.listen(1)
+    except OSError:
+        sock.close()
+        return None
+    return sock
 
 
 def health_ok(port: int, timeout: float = 1.0) -> bool:

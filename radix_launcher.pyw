@@ -9,6 +9,7 @@ just reopens the browser tab.
 import json
 import sys
 import threading
+import time
 import webbrowser
 from pathlib import Path
 
@@ -27,24 +28,28 @@ def _url(port: int) -> str:
 def _already_running() -> int | None:
     try:
         port = int(json.loads((launcher.state_dir() / RUNNING_NAME).read_text())["port"])
-    except (OSError, ValueError, KeyError, TypeError):
+    except OSError, ValueError, KeyError, TypeError:
         return None
     return port if launcher.health_ok(port) else None
 
 
-def _fatal(message: str) -> None:
-    try:
-        import tkinter.messagebox as mb
-
-        mb.showerror("RADIX", message)
-    except Exception:  # noqa: BLE001 - no GUI available; nothing else to do
-        pass
+def _wait_for_running(timeout: float = launcher.STARTUP_TIMEOUT_S) -> int | None:
+    """A 2nd launch while the 1st is still starting: wait for its server to be up."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        port = _already_running()
+        if port:
+            return port
+        time.sleep(0.5)
+    return None
 
 
 def main() -> int:
-    running = _already_running()
-    if running:
-        webbrowser.open(_url(running))
+    lock = launcher.acquire_instance_lock()
+    if lock is None:  # RADIX is already running (or still starting): just open it
+        running = _wait_for_running()
+        if running:
+            webbrowser.open(_url(running))
         return 0
 
     config = launcher.read_config()

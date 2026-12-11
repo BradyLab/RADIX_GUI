@@ -63,3 +63,24 @@ def test_health_ok_false_when_nothing_listening():
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
     assert launcher.health_ok(port, timeout=0.2) is False
+
+
+def test_read_config_accepts_ansi_and_bom(tmp_path):
+    cfg = tmp_path / "c.json"
+    cfg.write_bytes(b"\xef\xbb\xbf" + json.dumps({"data_dir": "x"}).encode())
+    assert launcher.read_config(cfg) == {"data_dir": "x"}
+    cfg.write_bytes('{"data_dir": "C:\\\\Users\\\\Zo\u00eb\\\\data"}'.encode("cp1252"))
+    assert launcher.read_config(cfg)["data_dir"].endswith("data")
+
+
+def test_instance_lock_is_exclusive():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    first = launcher.acquire_instance_lock(port)
+    assert first is not None
+    assert launcher.acquire_instance_lock(port) is None
+    first.close()
+    again = launcher.acquire_instance_lock(port)
+    assert again is not None
+    again.close()
