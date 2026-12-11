@@ -9,6 +9,8 @@ import streamlit as st
 
 from src.config import (
     CHANNEL_NAMES_FILE,
+    default_data_dir,
+    default_model_dir,
     get_user_channel_aliases,
     load_channel_aliases_file,
     set_channel_aliases,
@@ -72,19 +74,19 @@ st.set_page_config(layout="wide")
 st.sidebar.subheader("Setup (folders)")
 data_dir_input = st.sidebar.text_input(
     "Image folder",
-    "data",
+    default_data_dir(),
     key="data_dir",
     help=(
         "Folder with one subfolder per sample; each subfolder holds that "
-        "sample's TRITC, FITC and DAPI TIFFs. Default: the 'data' folder "
-        "next to this app. Copy your images there or paste a full path "
-        "(e.g. C:\\Users\\you\\experiment\\data)."
+        "sample's TRITC, FITC and DAPI TIFFs. Default: the folder chosen "
+        "at install (or 'data' next to this app). Copy your images there or "
+        "paste a full path (e.g. C:\\Users\\you\\experiment\\data)."
     ),
 )
 
 model_dir_input = st.sidebar.text_input(
     "Model checkpoint file or folder",
-    "model",
+    default_model_dir(),
     key="model_dir",
     help=(
         "Trained RADIX model used for segmentation. Default: the bundled "
