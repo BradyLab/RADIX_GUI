@@ -11,16 +11,40 @@ give it your raw TIFF images, it runs the model, and gives you back:
 - Overlay preview images
 - A CSV of per-tissue fluorescence intensity measurements
 
-No internet connection or coding is required after setup. Everything runs
-locally on your computer.
+No coding is required, and no internet connection is needed after setup.
+Everything runs locally on your computer.
 
-## One-time setup
+## Install (Windows)
 
-1. Install Miniconda if you don't already have Python/conda:
-   <https://docs.conda.io/en/latest/miniconda.html>
+1. Download **`RADIX_Setup_vX.Y.Z.exe`** from the
+   [Releases page](https://github.com/BradyLab/RADIX_GUI/releases) (under
+   *Assets*). You don't need git, Python or conda.
+
+2. Double-click it. Windows may show **"Windows protected your PC"** because the
+   installer isn't code-signed yet: click **More info → Run anyway**.
+
+3. Follow the prompts. When asked, choose where RADIX should keep your images
+   and results (the default is `Documents\RADIX\data`). You can change this
+   later inside the app, and uninstalling never deletes it.
+
+4. A setup window then downloads and installs the components (Python, PyTorch
+   and the trained model, several GB). This takes **10-20 minutes** and needs an
+   internet connection. Leave the window open until it says "RADIX is ready."
+
+5. Open RADIX from the **RADIX** icon on your desktop (or the Start menu).
+
+To remove RADIX: *Settings → Apps → RADIX → Uninstall*. Your images and results
+are left in place.
+
+### Install on Mac, or from source
+
+These routes use conda and are also what you want if you are developing RADIX.
+
+1. Install Miniconda: <https://docs.conda.io/en/latest/miniconda.html>
    Accept all defaults during installation. Restart your computer after.
 
-2. Run the installer for your operating system:
+2. Download this repository (green **Code** button → *Download ZIP*, then
+   unzip) and run the installer for your operating system:
 
    - **Windows:** double-click `install.bat`
    - **Mac:** double-click `install_RADIX.command`
@@ -32,10 +56,15 @@ locally on your computer.
    Open (you may need to do this once to bypass Gatekeeper), or run it
    from Terminal: `bash install_RADIX.command`
 
+   Download the trained model (`.ckpt`) from the
+   [v0.1 release](https://github.com/BradyLab/RADIX_GUI/releases/tag/v0.1)
+   and put it in the `model` folder.
+
 ## Preparing your images
 
-Put your images inside the `data` folder next to this file. Each sample
-needs its own subfolder containing 3 TIFF files — one per fluorescence
+Put your images inside your RADIX data folder (the one you chose during
+install, by default `Documents\RADIX\data`; when running from source, the `data`
+folder next to this file). Each sample needs its own subfolder containing 3 TIFF files — one per fluorescence
 channel:
 
 ```text
@@ -72,20 +101,24 @@ which ones are missing. If your imaging setup produces a different channel
 running a full batch — the model expects exactly these three channel types
 as input and a substitute channel may need to be mapped in first.
 
-The trained model checkpoint is already included in the `model` folder —
+The trained model checkpoint is downloaded automatically during install, so
 you do not need to provide one.
 
 ## Running RADIX
 
-- **Windows:** double-click `start_RADIX.bat`
+- **Windows (installed with the installer):** double-click the **RADIX** icon on
+  your desktop. A small RADIX window appears and your browser opens to the app.
+  **Close that window (or click *Quit RADIX*) when you are done** — that stops
+  RADIX. Opening the icon again while it is running just reopens the browser.
+- **Windows (from source):** double-click `start_RADIX.bat`
 - **Mac:** double-click `start_RADIX.command`
 
-Your browser opens automatically to the app (<http://localhost:8501>). If it
-doesn't, open that address manually in Chrome/Firefox/Safari.
+If the browser doesn't open, go to <http://localhost:8501> in
+Chrome/Firefox/Safari (the RADIX window's **Open RADIX** button also works).
 
 In the app:
 
-1. Confirm the "Image folder" (left sidebar) points to the `data` folder
+1. Confirm the "Image folder" (left sidebar) points to your data folder
    (this is the default — only change it if your images are elsewhere.
    You can copy the path ending in `./image` into the left sidebar).
 2. Open the "Segmentation inference" panel and click "Run segmentation".
@@ -108,7 +141,8 @@ fine. See [docs/THRESHOLDING.md](docs/THRESHOLDING.md) for the full guide
 
 ## Where your results go
 
-Everything is written next to your `data` folder, in a sibling `ml` folder:
+Everything is written next to your data folder, in a sibling `ml` folder
+(by default `Documents\RADIX\ml`):
 
 ```text
 ml\predictions\   <- one .npy mask file per sample
@@ -120,7 +154,19 @@ You can copy this whole `ml` folder back to share results.
 
 ## Troubleshooting
 
-**`install.bat` / `install_RADIX.command` crashes the first time you run it,
+**The installer's setup window reports a failure** (or you closed it early) —
+check your internet connection, then run **Start menu → RADIX → Repair RADIX**.
+It re-runs the download steps and skips anything already finished. A log is
+saved at `%LOCALAPPDATA%\RADIX\install.log`; send it to Stefan if the repair
+fails too.
+
+**Windows says "Windows protected your PC"** — expected for an unsigned
+installer. Click **More info → Run anyway**.
+
+**RADIX won't start from the desktop icon** — the RADIX window shows the path
+of a log file (`%LOCALAPPDATA%\RADIX\radix.log`); send that to Stefan.
+
+**(Conda installs only) `install.bat` / `install_RADIX.command` crashes the first time you run it,
 with an error mentioning "Terms of Service"** (or something about
 certificates/channels) — this is a one-time Anaconda requirement on newer
 conda installs, unrelated to RADIX itself. The installer already tries to
@@ -136,7 +182,7 @@ Then re-run `install.bat` / `install_RADIX.command`. (If your conda is old
 enough not to have the `tos` command at all, you don't need this step —
 that error won't happen on older conda.)
 
-**"conda not found"** — Miniconda isn't installed, or wasn't added to PATH.
+**(Conda installs only) "conda not found"** — Miniconda isn't installed, or wasn't added to PATH.
 Reinstall Miniconda and make sure to restart your computer afterward.
 
 **"No prediction files found"** — you haven't run segmentation yet. Open the

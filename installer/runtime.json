@@ -1,0 +1,17 @@
+{
+  "python": "3.14.10",
+  "torch": "2.14.1",
+  "torchvision": "0.29.1",
+  "torchaudio": "2.11.0",
+  "cuda_index_url": "https://download.pytorch.org/whl/cu126",
+  "uv": {
+    "version": "0.13.14",
+    "url": "https://github.com/astral-sh/uv/releases/download/0.13.14/uv-x86_64-pc-windows-msvc.zip",
+    "sha256": "6590eab7ee7abf178b34ac8213e3b9ecff61c79c04a4f84cc381481cd0269113"
+  },
+  "model": {
+    "filename": "best-epoch.73-val_loss.0.3008.ckpt",
+    "url": "https://github.com/BradyLab/RADIX_GUI/releases/download/v0.1/best-epoch.73-val_loss.0.3008.ckpt",
+    "sha256": "bb684e5ccba4ab33902b9d242ad13817e5a1dd55e0dc862f4c74869840ba962a"
+  }
+}

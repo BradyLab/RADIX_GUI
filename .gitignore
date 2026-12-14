@@ -8,3 +8,7 @@ src/__pycache__/
 coverage.xml
 test-results/
 .mypy_cache/
+
+# Installer build outputs
+build/
+dist/

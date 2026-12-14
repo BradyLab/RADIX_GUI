@@ -1,6 +1,7 @@
 """Project configuration: paths, class definitions, training defaults."""
 
 import datetime
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -17,6 +18,22 @@ TEST_DIR = DATA_DIR / "test"
 ONESHOT_DIR = DATA_DIR / "oneshot"
 PREVIEW_DIR = BASE_DIR / "preview"
 OUTPUT_DIR = BASE_DIR / "output"  # training runs, exports, checkpoints
+
+# The installed app (installer + launcher) sets these so the GUI's folder boxes
+# default to the location chosen at install time. Unset -> the repo-relative
+# "data"/"model" folders, so running from a source checkout is unchanged.
+DATA_DIR_ENV = "RADIX_DATA_DIR"
+MODEL_DIR_ENV = "RADIX_MODEL_DIR"
+
+
+def default_data_dir() -> str:
+    """Default for the GUI's image-folder box."""
+    return os.environ.get(DATA_DIR_ENV, "").strip() or "data"
+
+
+def default_model_dir() -> str:
+    """Default for the GUI's model checkpoint box."""
+    return os.environ.get(MODEL_DIR_ENV, "").strip() or "model"
 
 
 # ── Species & Microscopes ─────────────────────────────────────────────────────

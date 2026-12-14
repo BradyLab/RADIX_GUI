@@ -119,3 +119,12 @@ def test_suggestions_report_skipped_samples(sample_data_dir):
         )
     assert not df.empty
     assert any("does_not_exist" in e for e in df.attrs["errors"])
+
+
+def test_install_time_data_dir_is_default(monkeypatch, tmp_path):
+    chosen = tmp_path / "chosen"
+    monkeypatch.setenv("RADIX_DATA_DIR", str(chosen))
+    monkeypatch.chdir(APP_DIR)
+    app = AppTest.from_file(str(APP_DIR / "GUI.py"), default_timeout=60).run()
+    assert not app.exception
+    assert app.session_state["data_dir"] == str(chosen)
