@@ -1,2 +1,2 @@
 # Lint/format tooling. CI installs just this for the lint job.
-ruff==0.17.6
+ruff==0.17.7
