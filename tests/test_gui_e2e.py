@@ -21,8 +21,18 @@ def open_app(page: Page, app_url: str, data_dir: str | None):
 
 def open_tab(page: Page, name: str):
     tab = page.get_by_role("tab", name=re.compile(name))
-    tab.click()
-    expect(tab).to_have_attribute("aria-selected", "true")
+    # Streamlit disables the tabs while a rerun is in flight, and a rerun that
+    # finishes after the click resets the selected tab to the first one. So wait
+    # for the tab to be enabled and retry the click if the selection didn't stick.
+    for attempt in range(3):
+        expect(tab).not_to_have_attribute("aria-disabled", "true", timeout=LOAD_TIMEOUT)
+        tab.click()
+        try:
+            expect(tab).to_have_attribute("aria-selected", "true", timeout=5_000)
+            return
+        except AssertionError:
+            if attempt == 2:
+                raise
 
 
 def test_tabs_render(page: Page, app_url):
