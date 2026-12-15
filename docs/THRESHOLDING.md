@@ -51,7 +51,11 @@ background, and no further.**
    sample** in the batch. Use ◀ ▶ and the *Random spot-check* to make sure
    they also work on bright and dim samples and on every condition or
    species in your dataset. If one sample looks off, adjust and re-check the
-   others.
+   others. The *Outlier check* finds the samples whose % of positive pixels
+   is furthest above and/or below the average across all samples (pick the
+   channel, and highest, lowest, or both); these are the ones most likely to
+   need a different threshold. Only one of the spot-check and the outlier
+   check is shown at a time.
 
 ## Good practice
 

@@ -343,6 +343,89 @@ def compute_views(raw, bio7, region, mode, thr, auto_crop):
     }
 
 
+def tissue_pct(raw, bio7, region, mode, thr, channels):
+    """{channel: % of the tissue inside its threshold range}, without building images.
+
+    Same number compute_views() reports as ``pct``, but cheap enough to run on
+    every sample for the outlier check.
+    """
+    mask = tissue_mask(bio7, region)
+    n_mask = int(mask.sum())
+    default = (0, 65535) if mode == RAW else (0.0, 1.0)
+    out = {}
+    for ch in channels:
+        img = raw[..., CH_IDX[ch]].astype(np.float32)
+        vals = img if mode == RAW else normalize_channel(img)
+        lo, hi = thr.get((region, ch), default)
+        inside = mask & (vals >= lo) & (vals <= hi)
+        out[ch] = (100.0 * int(inside.sum()) / n_mask) if n_mask else 0.0
+    return out
+
+
+def scan_tissue_pct(names, region, mode, thr, on_progress=None):
+    """Threshold-positive % for every sample, for the outlier check.
+
+    Returns (pcts, skipped, no_channel): ``pcts[ch][sample]`` is the % for each
+    sample usable for that channel, ``skipped`` is {sample: reason} for samples
+    left out of every channel, and ``no_channel[ch]`` lists samples with no
+    image for that channel (zero-filled, so they would read 0% and skew the
+    average).
+
+    Loads straight from disk rather than load_sample_cached so scanning the whole
+    dataset doesn't evict the few samples the preview is using.
+    """
+    pcts = {ch: {} for ch in OVERLAY_CHANNELS}
+    no_channel = {ch: [] for ch in OVERLAY_CHANNELS}
+    skipped = {}
+    for i, name in enumerate(names):
+        try:
+            raw, bio7 = load_sample(name, Path(DATA_DIR), Path(PRED_DIR), CHANNELS)
+            if not tissue_mask(bio7, region).any():
+                skipped[name] = f"no {region} in the segmentation"
+            else:
+                absent = get_missing_channels(name, DATA_DIR, CHANNELS)
+                present = [c for c in OVERLAY_CHANNELS if c not in absent]
+                for ch, p in tissue_pct(raw, bio7, region, mode, thr, present).items():
+                    pcts[ch][name] = p
+                for ch in absent:
+                    if ch in no_channel:
+                        no_channel[ch].append(name)
+        except Exception as e:
+            skipped[name] = f"could not load: {e}"
+        if on_progress:
+            on_progress((i + 1) / len(names))
+    return pcts, skipped, no_channel
+
+
+OUTLIER_BOTH = "Highest and lowest (absolute difference)"
+OUTLIER_HIGH = "Highest only"
+OUTLIER_LOW = "Lowest only"
+MIN_OUTLIER_SAMPLES = 3
+
+
+def rank_outliers(pct_by_sample, n, direction):
+    """Top ``n`` samples by distance from the average.
+
+    Returns (mean, std, rows); each row is (sample, pct, diff, z) where ``diff``
+    is pct - mean in percentage points. "Highest only"/"Lowest only" drop
+    samples on the other side of the average, so fewer than ``n`` rows can come
+    back.
+    """
+    names = list(pct_by_sample)
+    vals = np.array([pct_by_sample[s] for s in names], dtype=float)
+    mean = float(vals.mean())
+    std = float(vals.std(ddof=1)) if len(vals) > 1 else 0.0
+    diff = vals - mean
+    score = {OUTLIER_BOTH: np.abs(diff), OUTLIER_HIGH: diff, OUTLIER_LOW: -diff}[direction]
+    rows = []
+    for i in np.argsort(-score, kind="stable"):
+        if len(rows) >= n or score[i] <= 0:
+            break
+        z = float(diff[i] / std) if std > 0 else 0.0
+        rows.append((names[i], float(vals[i]), float(diff[i]), z))
+    return mean, std, rows
+
+
 def density_figure(vals, mode, ch, region, lo, hi, sugg_row=None):
     """KDE of tissue intensities with the current threshold range marked."""
     import plotly.graph_objects as go
@@ -891,6 +974,50 @@ with tab_tune:
                 suggestions_panel(region, threshold_mode)
 
             with st.container(border=True):
+                st.markdown("##### Outlier check")
+                st.caption(
+                    "Finds the samples whose % of positive pixels is furthest from "
+                    "the average across all samples (selected tissue, current thresholds)."
+                )
+                outlier_ch = st.selectbox(
+                    "Channel",
+                    OVERLAY_CHANNELS,
+                    key="outlier_channel",
+                    help="Which channel's overlay % to compare. FITC and TRITC are ranked separately.",
+                )
+                outlier_dir = st.selectbox(
+                    "Show",
+                    [OUTLIER_BOTH, OUTLIER_HIGH, OUTLIER_LOW],
+                    key="outlier_direction",
+                    help="Rank by distance from the average in either direction, or only samples above / below it.",
+                )
+                n_outliers = st.number_input(
+                    "Number of outliers",
+                    min_value=1,
+                    max_value=max(1, len(samples)),
+                    value=min(3, max(1, len(samples))),
+                    step=1,
+                    key="outlier_n",
+                    help="How many of the most extreme samples to show.",
+                )
+                o1, o2 = st.columns(2)
+                with o1:
+                    find_outliers = st.button(
+                        "Find outliers",
+                        width="stretch",
+                        help=(
+                            "Measures the overlay % of every sample for this tissue with the "
+                            "current thresholds (reads every sample, so it can take a while). "
+                            "Channel, direction and number can be changed afterwards without re-running."
+                        ),
+                    )
+                with o2:
+                    if st.button(
+                        "Clear outliers", width="stretch", help="Hide the outlier check results."
+                    ):
+                        st.session_state.pop("outlier_results", None)
+
+            with st.container(border=True):
                 st.markdown("##### Random spot-check")
                 n_spot = st.number_input(
                     "Number of random samples",
@@ -911,11 +1038,29 @@ with tab_tune:
                         st.session_state["spot_samples"] = rng.choice(
                             samples, size=min(int(n_spot), len(samples)), replace=False
                         ).tolist()
+                        # Only one of spot-check / outlier check is shown at a time
+                        st.session_state.pop("outlier_results", None)
                 with s2:
                     if st.button("Clear", width="stretch", help="Hide the spot-check images."):
                         st.session_state.pop("spot_samples", None)
 
         thr = build_threshold_dict(threshold_mode)
+        # What a scan's numbers depend on; used to tell when results went stale
+        scan_key = (region, threshold_mode, thr[(region, "FITC")], thr[(region, "TRITC")])
+
+        if find_outliers:
+            bar = st.progress(0.0, text="Measuring every sample…")
+            pcts, skipped, no_channel = scan_tissue_pct(
+                samples, region, threshold_mode, thr, on_progress=bar.progress
+            )
+            bar.empty()
+            st.session_state["outlier_results"] = {
+                "key": scan_key,
+                "pcts": pcts,
+                "skipped": skipped,
+                "no_channel": no_channel,
+            }
+            st.session_state.pop("spot_samples", None)
 
         # ---------- RIGHT: preview ----------
         with right:
@@ -1027,6 +1172,78 @@ with tab_tune:
                                 caption=f"{ch} overlay ({v['pct'][ch]:.1f}%)",
                                 width="stretch",
                             )
+
+        # ---------- FULL WIDTH: outlier check ----------
+        res = st.session_state.get("outlier_results")
+        if res and not spot:
+            st.divider()
+            st.subheader(f"Outlier check ({region}, {outlier_ch}, current thresholds)")
+            if res["key"] != scan_key:
+                st.warning(
+                    "The tissue, threshold mode or thresholds changed since the outliers "
+                    "were found. Click **Find outliers** again to update them."
+                )
+            else:
+                pct_by_sample = {s: p for s, p in res["pcts"][outlier_ch].items() if s in samples}
+                left_out = {s: why for s, why in res["skipped"].items()}
+                left_out.update(
+                    {s: f"no {outlier_ch} image" for s in res["no_channel"][outlier_ch]}
+                )
+                if len(pct_by_sample) < MIN_OUTLIER_SAMPLES:
+                    st.info(
+                        f"Need at least {MIN_OUTLIER_SAMPLES} samples with {region} and "
+                        f"{outlier_ch} data to find outliers; found {len(pct_by_sample)}."
+                    )
+                else:
+                    mean, std, rows = rank_outliers(pct_by_sample, int(n_outliers), outlier_dir)
+                    st.caption(
+                        f"Average {outlier_ch} overlay: **{mean:.1f}%** (SD {std:.1f}) across "
+                        f"{len(pct_by_sample)} samples. Differences are in percentage points "
+                        "from the average."
+                    )
+                    if not rows:
+                        st.info("No samples differ from the average in that direction.")
+                    else:
+                        st.dataframe(
+                            pd.DataFrame(
+                                {
+                                    "Sample": [r[0] for r in rows],
+                                    f"{outlier_ch} overlay (%)": [round(r[1], 2) for r in rows],
+                                    "Difference from average (pp)": [round(r[2], 2) for r in rows],
+                                    "z-score": [round(r[3], 2) for r in rows],
+                                }
+                            ),
+                            hide_index=True,
+                            width="stretch",
+                        )
+                        for name, pct_val, diff, _z in rows:
+                            try:
+                                raw_i, bio7_i = load_sample_cached(
+                                    name, str(DATA_DIR), str(PRED_DIR), ALIAS_KEY
+                                )
+                                v = compute_views(
+                                    raw_i, bio7_i, region, threshold_mode, thr, auto_crop
+                                )
+                            except Exception as e:
+                                st.warning(f"{name}: {e}")
+                                continue
+                            st.markdown(
+                                f"**{name}** — {outlier_ch} {pct_val:.1f}% "
+                                f"(**{diff:+.1f}** vs. average {mean:.1f}%)"
+                            )
+                            c1, c2 = st.columns(2)
+                            with c1:
+                                st.image(v["rgb"], caption="Raw", width="stretch")
+                            with c2:
+                                st.image(
+                                    v["overlays"][outlier_ch],
+                                    caption=f"{outlier_ch} overlay ({pct_val:.1f}%)",
+                                    width="stretch",
+                                )
+                if left_out:
+                    with st.expander(f"{len(left_out)} sample(s) left out of the average"):
+                        for s, why in sorted(left_out.items()):
+                            st.markdown(f"- `{s}`: {why}")
 
 
 # =========================
