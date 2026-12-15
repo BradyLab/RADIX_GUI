@@ -99,8 +99,34 @@ def test_random_spot_check(page: Page, app_url, sample_data_dir):
     expect(results).to_have_count(0)
     page.get_by_role("button", name="Draw samples").click()
     expect(results).to_be_visible(timeout=LOAD_TIMEOUT)
-    page.get_by_role("button", name="Clear").click()
+    page.get_by_role("button", name="Clear", exact=True).click()
     expect(results).to_have_count(0, timeout=LOAD_TIMEOUT)
+
+
+def test_outlier_check_replaces_spot_check(page: Page, app_url, sample_data_dir):
+    open_app(page, app_url, sample_data_dir)
+    open_tab(page, "Threshold tuning")
+    spot = page.get_by_role("heading", name=re.compile(r"Random spot-check \("))
+    outliers = page.get_by_role("heading", name=re.compile(r"Outlier check \("))
+    expect(outliers).to_have_count(0)
+
+    # Finding outliers shows its results
+    page.get_by_role("button", name="Find outliers").click()
+    expect(outliers).to_be_visible(timeout=LOAD_TIMEOUT)
+    expect(page.get_by_text(re.compile(r"Average FITC overlay"))).to_be_visible()
+
+    # Drawing a spot-check swaps it in for the outlier results
+    page.get_by_role("button", name="Draw samples").click()
+    expect(spot).to_be_visible(timeout=LOAD_TIMEOUT)
+    expect(outliers).to_have_count(0)
+
+    # ...and finding outliers swaps them back
+    page.get_by_role("button", name="Find outliers").click()
+    expect(outliers).to_be_visible(timeout=LOAD_TIMEOUT)
+    expect(spot).to_have_count(0)
+
+    page.get_by_role("button", name="Clear outliers").click()
+    expect(outliers).to_have_count(0, timeout=LOAD_TIMEOUT)
 
 
 def test_batch_tab_shows_threshold_summary(page: Page, app_url, sample_data_dir):
