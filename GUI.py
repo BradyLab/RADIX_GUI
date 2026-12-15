@@ -971,7 +971,7 @@ with tab_tune:
                 )
 
             with st.expander("Percentile suggestions"):
-                suggestions_panel(region, threshold_mode)            
+                suggestions_panel(region, threshold_mode)
 
             with st.container(border=True):
                 st.markdown("##### Outlier check")
