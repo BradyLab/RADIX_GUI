@@ -1147,6 +1147,11 @@ with tab_tune:
         if spot:
             st.divider()
             st.subheader(f"Random spot-check ({region}, current thresholds)")
+            spot_thr_only = st.toggle(
+                "Show threshold only",
+                key="spot_threshold_only",
+                help="Switch the FITC/TRITC images from the overlay on the raw image to just the thresholded pixels (white on black).",
+            )
             for name in spot:
                 try:
                     raw_i, bio7_i = load_sample_cached(
@@ -1168,8 +1173,11 @@ with tab_tune:
                             st.caption(f"{ch}: no image for this sample")
                         else:
                             st.image(
-                                v["overlays"][ch],
-                                caption=f"{ch} overlay ({v['pct'][ch]:.1f}%)",
+                                v["thr_only" if spot_thr_only else "overlays"][ch],
+                                caption=(
+                                    f"{ch} {'threshold only' if spot_thr_only else 'overlay'} "
+                                    f"({v['pct'][ch]:.1f}%)"
+                                ),
                                 width="stretch",
                             )
 
@@ -1204,6 +1212,11 @@ with tab_tune:
                     if not rows:
                         st.info("No samples differ from the average in that direction.")
                     else:
+                        outlier_thr_only = st.toggle(
+                            "Show threshold only",
+                            key="outlier_threshold_only",
+                            help="Switch the images from the overlay on the raw image to just the thresholded pixels (white on black).",
+                        )
                         st.dataframe(
                             pd.DataFrame(
                                 {
@@ -1236,8 +1249,12 @@ with tab_tune:
                                 st.image(v["rgb"], caption="Raw", width="stretch")
                             with c2:
                                 st.image(
-                                    v["overlays"][outlier_ch],
-                                    caption=f"{outlier_ch} overlay ({pct_val:.1f}%)",
+                                    v["thr_only" if outlier_thr_only else "overlays"][outlier_ch],
+                                    caption=(
+                                        f"{outlier_ch} "
+                                        f"{'threshold only' if outlier_thr_only else 'overlay'} "
+                                        f"({pct_val:.1f}%)"
+                                    ),
                                     width="stretch",
                                 )
                 if left_out:

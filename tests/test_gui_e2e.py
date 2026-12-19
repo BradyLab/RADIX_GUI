@@ -139,6 +139,45 @@ def test_outlier_check_replaces_spot_check(page: Page, app_url, sample_data_dir)
     expect(outliers).to_have_count(0, timeout=LOAD_TIMEOUT)
 
 
+def test_spot_check_threshold_only_toggle(page: Page, app_url, sample_data_dir):
+    open_app(page, app_url, sample_data_dir)
+    open_tab(page, "Threshold tuning")
+    page.get_by_role("button", name="Draw samples").click()
+    expect(page.get_by_role("heading", name=re.compile(r"Random spot-check \("))).to_be_visible(
+        timeout=LOAD_TIMEOUT
+    )
+    # The spot-check captions carry the "(xx.x%)" suffix; the main preview's don't.
+    overlay = page.get_by_text(re.compile(r"^FITC overlay \(\d"))
+    thr_only = page.get_by_text(re.compile(r"^FITC threshold only \(\d"))
+    expect(overlay.first).to_be_visible()
+    expect(thr_only).to_have_count(0)
+
+    page.get_by_text("Show threshold only", exact=True).click()
+    expect(thr_only.first).to_be_visible(timeout=LOAD_TIMEOUT)
+    expect(overlay).to_have_count(0)
+
+    page.get_by_text("Show threshold only", exact=True).click()
+    expect(overlay.first).to_be_visible(timeout=LOAD_TIMEOUT)
+    expect(thr_only).to_have_count(0)
+
+
+def test_outlier_check_threshold_only_toggle(page: Page, app_url, sample_data_dir):
+    open_app(page, app_url, sample_data_dir)
+    open_tab(page, "Threshold tuning")
+    page.get_by_role("button", name="Find outliers").click()
+    expect(page.get_by_role("heading", name=re.compile(r"Outlier check \("))).to_be_visible(
+        timeout=LOAD_TIMEOUT
+    )
+    overlay = page.get_by_text(re.compile(r"^FITC overlay \(\d"))
+    thr_only = page.get_by_text(re.compile(r"^FITC threshold only \(\d"))
+    expect(overlay.first).to_be_visible(timeout=LOAD_TIMEOUT)
+    expect(thr_only).to_have_count(0)
+
+    page.get_by_text("Show threshold only", exact=True).click()
+    expect(thr_only.first).to_be_visible(timeout=LOAD_TIMEOUT)
+    expect(overlay).to_have_count(0)
+
+
 def test_batch_tab_shows_threshold_summary(page: Page, app_url, sample_data_dir):
     open_app(page, app_url, sample_data_dir)
     open_tab(page, "Batch & export")
