@@ -7,9 +7,9 @@ pandas==3.1.2
 plotly==7.2.0
 scipy==1.18.1
 scikit-image==0.26.0
-tifffile==2026.11.26
+tifffile==2026.12.12
 opencv-python-headless==5.1.0.95
-PyYAML==6.0.4
+PyYAML==6.0.5
 pyarrow==26.0.1
 
 # test tooling
